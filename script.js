@@ -15,14 +15,19 @@ const prefersReducedMotion =
 
 // ── SCROLL REVEAL ────────────────────────────────────────
 const reveals = document.querySelectorAll('.reveal');
-const obs = new IntersectionObserver(entries => {
-  entries.forEach((e, i) => {
-    if (e.isIntersecting) {
-      setTimeout(() => e.target.classList.add('visible'), i * 60);
-    }
-  });
-}, { threshold: 0.1 });
-reveals.forEach(r => obs.observe(r));
+if ('IntersectionObserver' in window) {
+  const obs = new IntersectionObserver(entries => {
+    entries.forEach((e, i) => {
+      if (e.isIntersecting) {
+        setTimeout(() => e.target.classList.add('visible'), i * 60);
+      }
+    });
+  }, { threshold: 0.1 });
+  reveals.forEach(r => obs.observe(r));
+} else {
+  // Navegadores sin IntersectionObserver: mostrar todo de una vez
+  reveals.forEach(r => r.classList.add('visible'));
+}
 
 // ── FILTRO DE PORTAFOLIO (solo existe en index.html) ─────
 const filterBtns = document.querySelectorAll('.filter-btn');
@@ -416,6 +421,9 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   document.getElementById('btn-reader').addEventListener('click', () => {
+    // Algunos navegadores no tienen síntesis de voz: no hacer nada en vez de fallar
+    if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') return;
+
     // Si ya se está leyendo algo, detenerlo y restaurar el texto original
     if (elementToHighlight) {
       elementToHighlight.textContent = originalText;

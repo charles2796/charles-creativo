@@ -1,0 +1,13 @@
+# Archivos comprimidos y de diseño (no forman parte del sitio)
+*.zip
+*.ai
+*.psd
+*.indd
+
+# Archivos del sistema
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Configuración del editor
+.vscode/
