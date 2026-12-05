@@ -7,28 +7,22 @@
    componente (slider, filtros, canvas...).
    ========================================================== */
 
+// ── PREFERENCIA DE MOVIMIENTO REDUCIDO ───────────────────
+// Si la persona pidió reducir el movimiento en su sistema, no se inician
+// las partículas ni el avance automático del slider.
+const prefersReducedMotion =
+  window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 // ── SCROLL REVEAL ────────────────────────────────────────
 const reveals = document.querySelectorAll('.reveal');
 const obs = new IntersectionObserver(entries => {
   entries.forEach((e, i) => {
     if (e.isIntersecting) {
       setTimeout(() => e.target.classList.add('visible'), i * 60);
-      // Animar barras de habilidades dentro del bloque revelado
-      e.target.querySelectorAll('.skill-fill').forEach(bar => {
-        bar.style.width = bar.dataset.w;
-      });
     }
   });
 }, { threshold: 0.1 });
 reveals.forEach(r => obs.observe(r));
-
-// Respaldo: activa las barras de habilidad también si su sección ya es visible
-document.querySelectorAll('.skill-fill').forEach(bar => {
-  const sectionObs = new IntersectionObserver(entries => {
-    if (entries[0].isIntersecting) bar.style.width = bar.dataset.w;
-  }, { threshold: 0.3 });
-  sectionObs.observe(bar);
-});
 
 // ── FILTRO DE PORTAFOLIO (solo existe en index.html) ─────
 const filterBtns = document.querySelectorAll('.filter-btn');
@@ -55,17 +49,19 @@ filterBtns.forEach(btn => {
 });
 document.querySelector('.filter-btn.active')?.click();
 
-// ── NAV: fondo al hacer scroll + sección activa ──────────
+// ── NAV: estilo al hacer scroll + sección activa ─────────
 const nav = document.querySelector('nav');
 const sectionIds = document.querySelectorAll('section[id]');
 const menuLinks = document.querySelectorAll('.nav-links a');
 
+// Agrega .is-scrolled a la barra cuando se ha bajado más de 60px
+function updateNavScrolled() {
+  if (nav) nav.classList.toggle('is-scrolled', window.scrollY > 60);
+}
+updateNavScrolled(); // por si la página se abre a mitad de scroll
+
 window.addEventListener('scroll', () => {
-  if (nav) {
-    nav.style.background = window.scrollY > 60
-      ? 'rgba(12,12,12,.97)'
-      : 'linear-gradient(to bottom, rgba(12,12,12,.95) 0%, transparent 100%)';
-  }
+  updateNavScrolled();
 
   let current = '';
   sectionIds.forEach(section => {
@@ -84,7 +80,7 @@ window.addEventListener('scroll', () => {
 
 // ── FONDO DE PARTÍCULAS ──────────────────────────────────
 const canvas = document.getElementById('bgCanvas');
-if (canvas) {
+if (canvas && !prefersReducedMotion) {
   const ctx = canvas.getContext('2d');
 
   function resize() {
@@ -169,15 +165,18 @@ if (navToggle && navLinks) {
   });
 }
 
-// ── SLIDER DE PORTAFOLIO (páginas de categoría) ──────────
+// ── SLIDER DE PORTAFOLIO (inicio y páginas de categoría) ─
+// Un solo código para todos los sliders (#slider). El avance automático
+// se pausa con el cursor encima o con la pestaña oculta, y no se activa
+// con movimiento reducido. Con el foco en el slider, ← y → cambian de slide.
 document.addEventListener('DOMContentLoaded', () => {
   const slider = document.getElementById('slider');
   if (!slider) return; // esta página no tiene slider
 
-  const slides = document.querySelectorAll('.hero-slide');
-  const dotsContainer = document.querySelector('.dots');
-  const btnNext = document.querySelector('.hero-slider .next');
-  const btnPrev = document.querySelector('.hero-slider .prev');
+  const slides = slider.querySelectorAll('.hero-slide');
+  const dotsContainer = slider.querySelector('.dots');
+  const btnNext = slider.querySelector('.next');
+  const btnPrev = slider.querySelector('.prev');
   if (!slides.length || !dotsContainer || !btnNext || !btnPrev) return;
 
   let index = 0;
@@ -193,7 +192,12 @@ document.addEventListener('DOMContentLoaded', () => {
     dotsContainer.appendChild(dot);
   });
 
-  const dots = document.querySelectorAll('.dot');
+  const dots = dotsContainer.querySelectorAll('.dot');
+
+  // Las diapositivas ocultas no reciben foco ni clics (sus enlaces quedan inactivos)
+  function syncInert() {
+    slides.forEach((s, k) => s.toggleAttribute('inert', k !== index));
+  }
 
   // Miniaturas: si la página tiene un contenedor .slider-thumbs,
   // se crea una miniatura por cada diapositiva del slider.
@@ -252,6 +256,7 @@ document.addEventListener('DOMContentLoaded', () => {
     slides[index].classList.add('active');
     dots[index].classList.add('active');
     if (thumbs[index]) thumbs[index].classList.add('active');
+    syncInert();
     resetAuto();
   }
 
@@ -268,10 +273,110 @@ document.addEventListener('DOMContentLoaded', () => {
     e.clientX > mid ? next() : prev();
   });
 
-  function startAuto() { interval = setInterval(next, 5000); }
-  function resetAuto() { clearInterval(interval); startAuto(); }
+  // Teclado: ← y → cuando el slider (o algo dentro de él) tiene el foco
+  slider.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight') { e.preventDefault(); next(); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); prev(); }
+  });
 
+  // Avance automático cada 5 s: no con movimiento reducido, y en pausa
+  // mientras el cursor está encima o la pestaña no está visible
+  let hovering = false;
+  function startAuto() {
+    clearInterval(interval);
+    if (prefersReducedMotion || hovering || document.hidden) return;
+    interval = setInterval(next, 5000);
+  }
+  function resetAuto() { startAuto(); }
+
+  slider.addEventListener('mouseenter', () => { hovering = true; clearInterval(interval); });
+  slider.addEventListener('mouseleave', () => { hovering = false; startAuto(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) clearInterval(interval);
+    else startAuto();
+  });
+
+  syncInert();
   startAuto();
+});
+
+// ── PROGRAMAS: porcentaje de dominio por casilla ─────────
+// Pasa data-pct a la variable --pct (ancho de la barra) y, como en
+// celular no hay hover, al tocar una casilla alterna .is-active y cierra
+// la que estuviera abierta.
+document.addEventListener('DOMContentLoaded', () => {
+  const toolBoxes = document.querySelectorAll('.tool-box[data-pct]');
+  if (!toolBoxes.length) return;
+
+  toolBoxes.forEach(box => {
+    box.style.setProperty('--pct', box.dataset.pct + '%');
+
+    box.addEventListener('click', () => {
+      const willOpen = !box.classList.contains('is-active');
+      toolBoxes.forEach(b => b.classList.remove('is-active'));
+      if (willOpen) box.classList.add('is-active');
+    });
+  });
+
+  // Tocar fuera de las casillas cierra la que esté abierta
+  document.addEventListener('click', e => {
+    if (!e.target.closest('.tool-box')) {
+      toolBoxes.forEach(b => b.classList.remove('is-active'));
+    }
+  });
+
+  // Indicación "Pasa el cursor / Toca…": se oculta en la primera interacción
+  // y no vuelve a aparecer en la misma visita (sessionStorage).
+  const hint = document.querySelector('.tools-hint');
+  const HINT_KEY = 'toolsHintSeen';
+  if (hint) {
+    let seen = false;
+    try { seen = sessionStorage.getItem(HINT_KEY) === '1'; } catch (err) { /* sin almacenamiento */ }
+    if (seen) hint.classList.add('is-hidden');
+
+    const hideHint = () => {
+      if (hint.classList.contains('is-hidden')) return;
+      hint.classList.add('is-hidden');
+      try { sessionStorage.setItem(HINT_KEY, '1'); } catch (err) { /* sin almacenamiento */ }
+    };
+    toolBoxes.forEach(box => {
+      box.addEventListener('mouseenter', hideHint);
+      box.addEventListener('click', hideHint);
+      box.addEventListener('focus', hideHint);
+    });
+  }
+
+  // Demostración automática: la primera vez que la sección entra en pantalla,
+  // Illustrator muestra su porcentaje y su barra durante 1,5 s. Una sola vez,
+  // y nunca si la persona pidió reducir el movimiento.
+  const toolsSection = document.querySelector('.tools');
+  const demoBox = toolBoxes[0]; // Illustrator
+  if (toolsSection && demoBox && !prefersReducedMotion && 'IntersectionObserver' in window) {
+    const demoObs = new IntersectionObserver(entries => {
+      if (!entries.some(entry => entry.isIntersecting)) return;
+      demoObs.disconnect();
+      // Pequeña espera para que termine la animación de aparición (.reveal)
+      setTimeout(() => {
+        demoBox.classList.add('is-demo');
+        setTimeout(() => demoBox.classList.remove('is-demo'), 1500);
+      }, 700);
+    }, { threshold: 0.3 });
+    demoObs.observe(toolsSection);
+  }
+});
+
+// ── VIDEOS NATIVOS: solo uno a la vez ──────────────────────
+// Si la página tiene más de un <video> (MP4 propios), al reproducir uno
+// se pausan los demás. Los iframes de Drive o YouTube no se pueden controlar.
+document.addEventListener('DOMContentLoaded', () => {
+  const videos = document.querySelectorAll('video');
+  if (videos.length < 2) return;
+
+  videos.forEach(video => {
+    video.addEventListener('play', () => {
+      videos.forEach(other => { if (other !== video) other.pause(); });
+    });
+  });
 });
 
 // ── ACCESIBILIDAD (contraste, tamaño de fuente, lector) ──

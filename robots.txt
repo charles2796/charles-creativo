@@ -1,2 +1,4 @@
 User-agent: *
 Allow: /
+
+Sitemap: https://charles2796.github.io/charles-creativo/sitemap.xml
