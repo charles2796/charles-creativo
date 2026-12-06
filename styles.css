@@ -1192,25 +1192,48 @@ button:focus-visible {
 .pro-certs .cert-heading { margin-top:0; }
 .cert-heading::after { content:''; flex:1; height:1px; background:var(--border); }
 .cert-heading + .cert-list { margin-top:0; }   /* el subtítulo ya da el espacio */
-.pro-cert-grid {
-  display:grid; grid-template-columns:repeat(2, 1fr); gap:16px;
-}
-.pro-cert {
-  display:flex; flex-direction:column; gap:8px;
-  background:#F4F2EE;
-  border:1px solid #DDD8CF; border-radius:8px;
-  padding:24px;
-  transition:border-color .3s;
-}
-.pro-cert:hover { border-color:#E2672E; }
-.pro-cert-org { font-size:11px; letter-spacing:0.1em; color:#B8511F; font-weight:700; }
-.pro-cert-name { font-size:16px; font-weight:700; line-height:1.4; color:#1F1F1F; }
-.pro-cert-meta { font-size:12px; color:#5E5E5E; }
+/* Las tarjetas usan .edu-grid y .edu-card (mismo diseño que Educación);
+   aquí solo se ubican el enlace y el desplegable debajo del texto */
 .pro-cert-link {
-  align-self:flex-start; margin-top:4px;
+  display:inline-block; margin-top:16px;
   font-size:12px; font-weight:700; color:#B8511F; text-decoration:none;
 }
 .pro-cert-link:hover { text-decoration:underline; }
-@media (max-width: 768px) {
-  .pro-cert-grid { grid-template-columns:1fr; }
+.edu-card .pro-cert-courses { margin-top:12px; }
+
+/* Desplegable de cursos (<details>/<summary>, sin JavaScript) */
+.pro-cert-courses summary {
+  list-style:none;                         /* sin marcador del navegador */
+  display:inline-flex; align-items:center; gap:6px;
+  font-size:12px; font-weight:700; color:#B8511F;
+  cursor:pointer;
+}
+.pro-cert-courses summary::-webkit-details-marker { display:none; }
+.pro-cert-courses summary::marker { content:''; }
+.pro-cert-courses summary::after {
+  content:'›'; display:inline-block;
+  font-size:16px; line-height:1;
+  transition:transform .25s ease;
+}
+.pro-cert-courses[open] summary::after { transform:rotate(90deg); }
+.pro-cert-courses summary:focus-visible { outline:2px solid #E2672E; outline-offset:3px; }
+.course-list {
+  list-style:none;
+  display:flex; flex-direction:column; gap:8px;
+  margin-top:12px; padding-top:12px;
+  border-top:1px solid #DDD8CF;
+}
+.course-list li {
+  display:flex; align-items:flex-start; gap:10px;
+  font-size:13px; line-height:1.45; color:#1F1F1F;
+}
+.course-list li::before {                 /* punto naranja de 5px */
+  content:''; flex-shrink:0;
+  width:5px; height:5px; margin-top:7px;
+  border-radius:50%; background:#E2672E;
+}
+.course-name { flex:1; }
+.course-date { font-size:11px; color:#5E5E5E; white-space:nowrap; margin-top:1px; }
+@media (prefers-reduced-motion: reduce) {
+  .pro-cert-courses summary::after { transition:none; }
 }
